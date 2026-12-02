@@ -41,6 +41,7 @@ import com.moesd.tvet.mis.backend.application.utility.GenerateApplicationNumber;
 import com.moesd.tvet.mis.backend.application.utility.GenerateLicenseNumber;
 import com.moesd.tvet.mis.backend.application.utility.ObjectToJson;
 import com.moesd.tvet.mis.backend.application.utility.NotificationService;
+import com.moesd.tvet.mis.backend.application.utility.PasswordGenerator;
 import com.moesd.tvet.mis.backend.application.utility.NotificationService.Recipient;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -353,9 +354,7 @@ public class AssessorAccreditorQMSAuditorServiceImpl implements AssessorAccredit
 			notifyRoleAdded(existingAssessorAccreditorQMSAuditor, request, serviceId,
 					existingUser.getUserId());
 		} else {
-			String plainPassword = initialPassword(
-					request.getFullName() != null ? request.getFullName()
-							: existingAssessorAccreditorQMSAuditor.getFullName());
+			String plainPassword = PasswordGenerator.generate(); // random, sent by SMS and email
 			createUser(request, licenseNo, plainPassword, role);
 			// approved: login credentials by SMS and email
 			notifyDecision(existingAssessorAccreditorQMSAuditor, request, serviceId, true, licenseNo,
@@ -498,12 +497,6 @@ public class AssessorAccreditorQMSAuditorServiceImpl implements AssessorAccredit
 		}
 		assessorAccreditorQMSAuditorRepository.deleteAll(previous);
 		assessorAccreditorQMSAuditorRepository.flush();
-	}
-
-	/** Initial login password: full name without spaces + current year + "#" (same rule as institutes). */
-	private String initialPassword(String fullName) {
-		String name = fullName == null ? "" : fullName.replaceAll("\\s+", "");
-		return name + java.time.Year.now().getValue() + "#";
 	}
 
 	private String registrationTypeName(Integer serviceId) {

@@ -3,9 +3,6 @@ package com.moesd.tvet.mis.backend.application.serviceimpl;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -13,7 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.exc.StreamWriteException;
@@ -23,12 +19,8 @@ import com.moesd.tvet.mis.backend.application.configuration.JwtUtilService;
 import com.moesd.tvet.mis.backend.application.configuration.LoginRateLimiter;
 import com.moesd.tvet.mis.backend.application.dto.AuthenticationRequest;
 import com.moesd.tvet.mis.backend.application.dto.AuthenticationResponse;
-import com.moesd.tvet.mis.backend.application.dto.UserRegisterRequest;
-import com.moesd.tvet.mis.backend.application.model.Role;
 import com.moesd.tvet.mis.backend.application.model.Token;
 import com.moesd.tvet.mis.backend.application.model.User;
-import com.moesd.tvet.mis.backend.application.model.UserRole;
-import com.moesd.tvet.mis.backend.application.repository.RoleRepository;
 import com.moesd.tvet.mis.backend.application.repository.TokenRepository;
 import com.moesd.tvet.mis.backend.application.repository.UserRepository;
 import com.moesd.tvet.mis.backend.application.service.AuthenticationService;
@@ -43,8 +35,6 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AuthenticationServiceImpl implements AuthenticationService {
 
-	private final RoleRepository roleRepository;
-	private final PasswordEncoder passwordEncoder;
 	private final UserRepository userRepository;
 	private final JwtUtilService jwtUtilService;
 	private final TokenRepository tokenRepository;
@@ -53,66 +43,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 	private static final int MAX_FAILED_ATTEMPTS = 5;
 	private static final Duration LOCK_DURATION = Duration.ofMinutes(10);
 	
-	@Override
-	@Transactional
-	public ResponseEntity<?> register(UserRegisterRequest request) {
-		try {
-			// Check if user ID already exists
-			if (userRepository.findByUserId(request.getUserId()).isPresent()) {
-				return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("status", HttpStatus.CONFLICT.value(),
-						"error", "Conflict", "message", "User ID " + request.getUserId() + " already exists"));
-			}
-			// Create new User
-			User user = new User();
-
-			// Assign Roles
-			List<UserRole> userRoles = new ArrayList<>();
-			for (Integer roleId : request.getRole()) {
-				Role role = roleRepository.findById(roleId)
-						.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-								"Role with ID " + roleId + " does not exist"));
-				UserRole userRole = new UserRole();
-				userRole.setUser(user);
-				userRole.setRole(role);
-				userRoles.add(userRole);
-			}
-
-			user.setUserId(request.getUserId());
-			user.setPassword(passwordEncoder.encode(request.getPassword()));
-			user.setFirstName(request.getFirstName());
-			user.setMiddleName(request.getMiddleName());
-			user.setLastName(request.getLastName());
-			user.setGenderId(request.getGenderId());
-			user.setMobileNo(request.getMobileNo());
-			user.setEmailId(request.getEmailId());
-			user.setCurrentRole(request.getCurrentRole());
-			user.setStatusId("1");
-			user.setLocationId(request.getLocationId());
-			user.setCreatedAt(new Date());
-			user.setCreatedBy(request.getCreatedBy());
-			user.setUserRoles(userRoles);
-			user = userRepository.save(user);
-
-			// Generate JWT Tokens
-			var jwtToken = jwtUtilService.generateToken(user);
-			var refreshToken = jwtUtilService.generateRefreshToken(user);
-			saveUserToken(user, jwtToken);
-
-			return ResponseEntity.ok(Map.of("access_token", jwtToken, "refresh_token", refreshToken, "current_role",
-					user.getCurrentRole(), "userId", user.getUserId(), "id", user.getId(), "locationId",
-					user.getLocationId()));
-
-		} catch (ResponseStatusException e) {
-			return ResponseEntity.status(e.getStatusCode()).body(
-					Map.of("status", e.getStatusCode().value(), "error", e.getReason(), "message", e.getReason()));
-		} catch (Exception e) {
-			log.error("Registration failed for userId: {}", request.getUserId(), e);
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-					.body(Map.of("status", HttpStatus.INTERNAL_SERVER_ERROR.value(), "error", "Internal Server Error",
-							"message", "An unexpected error occurred. Please try again later."));
-		}
-	}
-
 	@Override
 	@Transactional
 	public ResponseEntity<?> authenticate(AuthenticationRequest request, HttpServletRequest httpRequest) {

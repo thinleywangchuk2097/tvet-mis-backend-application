@@ -5,8 +5,11 @@ import java.util.Map;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.dao.DataAccessException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Repository
 @RequiredArgsConstructor
 public class PublicPageRepository {
@@ -149,6 +152,148 @@ public class PublicPageRepository {
 				"SELECT COUNT(DISTINCT dzongkhag_id) FROM tbl_institute_registration_dtls "
 						+ "WHERE status_id = 57 AND dzongkhag_id IS NOT NULL AND dzongkhag_id <> ''"));
 		return stats;
+	}
+
+	// ==================== Key TVET indicators (home page, public / private) ====================
+
+	// owning institute's type (tbl_dropdown_child_master): 96 Public Institute, 97 Private Institute.
+	// Records without either type are left out of both columns but still counted in the total.
+	private static final String IS_PUBLIC = "i.institute_type_id = 96";
+	private static final String IS_PRIVATE = "i.institute_type_id = 97";
+	// joins the owning institute (alias i) for an institute id column
+	private static final String OWNER_JOIN = " LEFT JOIN tbl_institute_registration_dtls i ON i.institute_id = %s ";
+	private static final String INSTITUTE_FROM = " FROM tbl_institute_registration_dtls i ";
+	// one person per CID / work permit / reference no
+	private static final String TRAINER_KEY = "COALESCE(NULLIF(t.citizen_id, ''), NULLIF(t.work_permit_no, ''), CONCAT('id-', t.id))";
+	private static final String TRAINEE_FROM = " FROM tbl_programme_trainee_enrollment_dtls t "
+			+ " JOIN tbl_programme_announcement_dtls a ON a.application_no = t.course_enrol_app_no "
+			+ String.format(OWNER_JOIN, "a.institute_id");
+	private static final String CERTIFIED = " AND t.certificate_no IS NOT NULL AND t.certificate_no <> '' ";
+	private static final String SAR_ACCREDITED_GRADES = "('A+', 'A', 'B', 'C')";
+
+	/**
+	 * Groups of indicator rows, each row {name, pub, pvt, total?, subItems?}. A row whose
+	 * query fails has null figures (shown as "—"); people registers without an ownership
+	 * split (assessors, accreditors, QMS auditors) carry only a total.
+	 */
+	public List<Map<String, Object>> getKeyIndicators() {
+		List<Map<String, Object>> groups = new java.util.ArrayList<>();
+
+		groups.add(group("Providers & centres", List.of(
+				// approved registrations: 7 training institute, 4 assessment centre, 36 SES centre
+				row("Registered TVET Provider",
+						split("i.institute_id", INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 7")),
+				// institutes whose approved self-assessment report earned an accreditation grade
+				row("Accredited training providers", split("s.institute_id",
+						" FROM tbl_self_assessment_report_dtls s " + String.format(OWNER_JOIN, "s.institute_id")
+								+ " WHERE s.status_id = 57 AND s.grade IN " + SAR_ACCREDITED_GRADES)),
+				row("Registered Assessment Centre Accreditation",
+						split("i.institute_id", INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 4")),
+				row("Registered SES Centre",
+						split("i.institute_id", INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 36")))));
+
+		groups.add(group("Registered professionals", List.of(
+				// active trainers, by the institute that listed them
+				row("Trainers", split(TRAINER_KEY, " FROM tbl_trainer_dtls t " + String.format(OWNER_JOIN, "t.institute_id")
+						+ " WHERE COALESCE(t.status_id, 1) <> 0")),
+				// approved registrations: 5 accreditor, 3 QMS auditor, 32 assessor (no ownership split)
+				totalOnly("Accreditors", professionals(5)),
+				totalOnly("QMS auditors", professionals(3)),
+				totalOnly("Assessors", professionals(32)))));
+
+		groups.add(group("Programmes & enrolment", List.of(
+				row("Registered Non-BQF programmes", split("c.id", " FROM tbl_non_accredited_course_dtls c "
+						+ String.format(OWNER_JOIN, "c.institute_id") + " WHERE c.status_id = 57")),
+				row("Accredited programmes (BQF programmes)", split("c.id", " FROM tbl_accredited_course_dtls c "
+						+ String.format(OWNER_JOIN, "c.institute_id") + " WHERE c.status_id = 57")),
+				// applications to announced programmes (37 BQF, 38 non-BQF); re-assessment copies not counted again
+				row("Enrolment in accredited (BQF programmes)",
+						split("t.id", TRAINEE_FROM + " WHERE a.service_id = 37 AND t.parent_failed_id IS NULL")),
+				row("Enrolment in Non-BQF programmes",
+						split("t.id", TRAINEE_FROM + " WHERE a.service_id = 38 AND t.parent_failed_id IS NULL")))));
+
+		groups.add(group("Certification", List.of(
+				// certificates issued, by certification level (37/42 BQF course + re-assessment, 39/41 RPL + re-assessment)
+				certificatesRow("BQF certificates awarded", "37, 42"),
+				certificatesRow("RPL certificates awarded", "39, 41"))));
+		return groups;
+	}
+
+	private static Map<String, Object> group(String title, List<Map<String, Object>> rows) {
+		return Map.of("title", title, "rows", rows);
+	}
+
+	/** counts = {public, private, total} */
+	private static Map<String, Object> row(String name, Long[] counts) {
+		Map<String, Object> row = new java.util.LinkedHashMap<>();
+		row.put("name", name);
+		row.put("pub", counts[0]);
+		row.put("pvt", counts[1]);
+		row.put("total", counts[2]);
+		return row;
+	}
+
+	private static Map<String, Object> totalOnly(String name, Long total) {
+		Map<String, Object> row = new java.util.LinkedHashMap<>();
+		row.put("name", name);
+		row.put("pub", null);
+		row.put("pvt", null);
+		row.put("total", total);
+		return row;
+	}
+
+	/** {public, private, total} distinct counts of keyExpr; nulls when the query fails. */
+	private Long[] split(String keyExpr, String fromWhere) {
+		String sql = "SELECT " + splitColumns(keyExpr) + fromWhere;
+		try {
+			Map<String, Object> r = jdbcTemplate.queryForMap(sql);
+			return new Long[] { toLong(r.get("pub")), toLong(r.get("pvt")), toLong(r.get("total")) };
+		} catch (DataAccessException e) {
+			log.warn("Key indicator query failed: {}", e.getMostSpecificCause().getMessage());
+			return new Long[] { null, null, null };
+		}
+	}
+
+	private static String splitColumns(String keyExpr) {
+		return "COUNT(DISTINCT CASE WHEN " + IS_PUBLIC + " THEN " + keyExpr + " END) AS pub, "
+				+ "COUNT(DISTINCT CASE WHEN " + IS_PRIVATE + " THEN " + keyExpr + " END) AS pvt, "
+				+ "COUNT(DISTINCT " + keyExpr + ") AS total ";
+	}
+
+	private Long professionals(int serviceId) {
+		return count("SELECT COUNT(DISTINCT COALESCE(NULLIF(citizen_id, ''), NULLIF(reference_no, ''), CONCAT('id-', id))) "
+				+ "FROM tbl_assessor_accreditor_auditor_registration WHERE status_id = 57 AND service_id = " + serviceId);
+	}
+
+	/** Certificates issued for the given announcement services, with one sub-row per certification level. */
+	private Map<String, Object> certificatesRow(String name, String serviceIds) {
+		String sql = "SELECT COALESCE(lvl.name, 'Other') AS level_name, " + splitColumns("t.id")
+				+ TRAINEE_FROM + " LEFT JOIN tbl_dropdown_child_master lvl ON lvl.id = a.certification_level_id "
+				+ " WHERE a.service_id IN (" + serviceIds + ")" + CERTIFIED
+				+ " GROUP BY COALESCE(lvl.name, 'Other'), a.certification_level_id ORDER BY a.certification_level_id";
+		try {
+			List<Map<String, Object>> subItems = new java.util.ArrayList<>();
+			long pub = 0;
+			long pvt = 0;
+			long total = 0;
+			for (Map<String, Object> r : jdbcTemplate.queryForList(sql)) {
+				Long[] counts = { toLong(r.get("pub")), toLong(r.get("pvt")), toLong(r.get("total")) };
+				pub += counts[0];
+				pvt += counts[1];
+				total += counts[2];
+				subItems.add(row(String.valueOf(r.get("level_name")), counts));
+			}
+			Map<String, Object> result = row(name, new Long[] { pub, pvt, total });
+			result.put("subItems", subItems);
+			return result;
+		} catch (DataAccessException e) {
+			log.warn("Key indicator query failed ({}): {}", name, e.getMostSpecificCause().getMessage());
+			return row(name, new Long[] { null, null, null });
+		}
+	}
+
+	private static Long toLong(Object value) {
+		return value instanceof Number n ? n.longValue() : 0L;
 	}
 
 	private Long count(String sql) {

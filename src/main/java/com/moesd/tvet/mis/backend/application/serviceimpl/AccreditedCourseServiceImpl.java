@@ -114,8 +114,8 @@ public class AccreditedCourseServiceImpl implements AccreditedCourseService {
 					.feesPerTrainee(request.getFeesPerTrainee()).enrolmentCapacity(request.getEnrolmentCapacity())
 					.leadTrainerCidNo(request.getLeadTrainerCidNo()).leadTrainerName(request.getLeadTrainerName())
 					.genderId(request.getGenderId()).professionalExperience(request.getProfessionalExperience())
-					.qualificationId(request.getQualificationId()).registration_date(request.getRegistration_date())
-					.validity_date(request.getValidity_date()).statusId(request.getStatusId()).ncsId(request.getNcsId())
+					.qualificationId(request.getQualificationId()).registrationDate(request.getRegistration_date())
+					.validityDate(request.getValidity_date()).statusId(request.getStatusId()).ncsId(request.getNcsId())
 					.createdBy(request.getCreatedBy()).updatedBy(request.getUpdatedBy()).createdAt(new java.util.Date())
 					.updatedAt(new java.util.Date()).build();
 			// Build AccreditedCourseQualityStandardResponse that were added while course
@@ -185,7 +185,6 @@ public class AccreditedCourseServiceImpl implements AccreditedCourseService {
 
 			if (request.getStatusId() == null)
 				throw new RecordNotFoundException("statusId is required");
-
 			Integer serviceId = request.getServiceId();
 			Integer assignedRoleId = request.getAssignedRoleId();
 			Integer statusId = request.getStatusId();
@@ -199,7 +198,6 @@ public class AccreditedCourseServiceImpl implements AccreditedCourseService {
 				taskStatusId = dropdownManagementRepository.findChildById(18) // initiated taskId
 						.orElseThrow(() -> new RecordNotFoundException("Task Status Id not found"));
 			}
-
 			// Validate service
 			serviceMasterRepository.findById(serviceId)
 					.orElseThrow(() -> new RecordNotFoundException("Service Id not found"));
@@ -217,7 +215,6 @@ public class AccreditedCourseServiceImpl implements AccreditedCourseService {
 				if (partial != null)
 					return partial; // other REC members still pending -> stays with REC
 			}
-
 			// Find existing registration by applicationNo
 			AccreditedCourse existingAccreditedCourse = accreditedCourseRepository
 					.findByApplicationNo(request.getApplicationNo()) // Returns Optional
@@ -230,7 +227,6 @@ public class AccreditedCourseServiceImpl implements AccreditedCourseService {
 			if (isRenewal && statusId == 115) {
 				saveAccreditedCourseAudit(existingAccreditedCourse);
 			}
-
 			// Update entity
 			existingAccreditedCourse.setStatusId(request.getStatusId());
 			existingAccreditedCourse.setUpdatedAt(new java.util.Date());
@@ -240,14 +236,14 @@ public class AccreditedCourseServiceImpl implements AccreditedCourseService {
 				existingAccreditedCourse.setRenewalDate(LocalDateTime.now().plusYears(1));
 			}
 			// On approval: validity 5 years if the institute is accredited
-			// (has a Self Assessment Report), otherwise 3 years
+			// (has a Self Assessment Report), otherwise 3 years, added to the current validity date
+			// with its day and month kept (renewal: 2027-11-25 + 5 = 2032-11-25); new course: from today
 			if (statusId == 57) {
-				existingAccreditedCourse.setValidity_date(LocalDate.now()
-						.plusYears(validityYears(existingAccreditedCourse.getInstituteId())).toString());
+				existingAccreditedCourse.setValidityDate(extendedValidity(existingAccreditedCourse.getValidityDate(),
+						validityYears(existingAccreditedCourse.getInstituteId())));
 			}
 			// Update ONLY existing records
 			if (request.getQualityStandards() != null && !request.getQualityStandards().isEmpty()) {
-
 				// Get existing quality standards for this registration
 				List<AccreditedCourseQualityStandardResponse> existingStandards = existingAccreditedCourse
 						.getQualityStandardResponses();
@@ -474,6 +470,25 @@ public class AccreditedCourseServiceImpl implements AccreditedCourseService {
 						courseId, cid, course.getInstituteId()));
 	}
 
+	/** Years added to the current validity date (day and month kept); from today when there is none. */
+	private static String extendedValidity(String currentValidity, int years) {
+		LocalDate base = parseDate(currentValidity);
+		return (base != null ? base : LocalDate.now()).plusYears(years).toString();
+	}
+
+	/** "2027-11-25" (or "2027-11-25T00:00...") as a date; null when empty or not a date. */
+	private static LocalDate parseDate(String value) {
+		if (value == null || value.isBlank()) {
+			return null;
+		}
+		String v = value.trim();
+		try {
+			return LocalDate.parse(v.length() > 10 ? v.substring(0, 10) : v);
+		} catch (java.time.format.DateTimeParseException e) {
+			return null;
+		}
+	}
+
 	private int validityYears(Integer instituteId) {
 		if (instituteId == null)
 			return 3;
@@ -491,8 +506,8 @@ public class AccreditedCourseServiceImpl implements AccreditedCourseService {
 				.ncsId(course.getNcsId())
 				.feesPerTrainee(course.getFeesPerTrainee())
 				.enrolmentCapacity(course.getEnrolmentCapacity())
-				.registrationDate(course.getRegistration_date())
-				.validityDate(course.getValidity_date())
+				.registrationDate(course.getRegistrationDate())
+				.validityDate(course.getValidityDate())
 				.statusId(course.getStatusId())
 				.serviceId(course.getServiceId())
 				.leadTrainerCidNo(course.getLeadTrainerCidNo())

@@ -45,6 +45,11 @@ public class PublicPageServiceImpl implements PublicPageService {
 	}
 
 	@Override
+	public List<Map<String, Object>> getKeyIndicators() {
+		return publicPageRepository.getKeyIndicators();
+	}
+
+	@Override
 	public List<Map<String, Object>> getNcsPublications() {
 		return publicPageRepository.getNcsPublications();
 	}

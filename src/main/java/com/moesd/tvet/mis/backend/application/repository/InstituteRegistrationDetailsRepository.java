@@ -251,5 +251,8 @@ public interface InstituteRegistrationDetailsRepository extends JpaRepository<In
 	List<Tuple> getInstituteNameByInstituteId(String registration_no);
 	
 	Optional<InstituteRegistrationDetails> findByRegistrationNo(String registrationNo);
+
+	// the institute's registration (validity date) for an SAR / course
+	Optional<InstituteRegistrationDetails> findFirstByInstituteId(Long instituteId);
 	
 }

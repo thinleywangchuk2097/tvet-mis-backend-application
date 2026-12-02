@@ -18,7 +18,6 @@ import com.moesd.tvet.mis.backend.application.exception.RecordNotFoundException;
 import com.moesd.tvet.mis.backend.application.dto.InstituteChangeVerifyDto;
 import com.moesd.tvet.mis.backend.application.dto.InstituteRegistrationdto;
 import com.moesd.tvet.mis.backend.application.service.InstituteRegistrationService;
-
 import jakarta.persistence.Tuple;
 import lombok.RequiredArgsConstructor;
 
@@ -95,7 +94,6 @@ public class InstituteRegistrationController {
 	private record StatusResult(String message, boolean alreadySubmitted) {
 	}
 
-	//@PreAuthorize("hasAnyAuthority('7', '22', '23')")
 	@GetMapping("/get-institute-application-details/{application_no}")
 	public ResponseEntity<List<ObjectNode>> getInstituteRegistrationDetails(
 			@PathVariable("application_no") String applicationNo) {

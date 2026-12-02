@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.moesd.tvet.mis.backend.application.model.BhutanNDIToken;
@@ -20,11 +21,6 @@ import lombok.extern.slf4j.Slf4j;
 public class BhutanNDIController {
 
 	private final BhutanNDIService bhutanNDIService;
-
-	@PostMapping("/get-token")
-	public ResponseEntity<?> getNDIToken() {
-		return ResponseEntity.ok(bhutanNDIService.getValidToken());
-	}
 
 	@PostMapping("/create-proof-request")
 	public ResponseEntity<?> createProofRequests() {
@@ -41,7 +37,7 @@ public class BhutanNDIController {
 			String threadId = extractThreadId(response);
 			if (threadId != null) {
 				log.info("Auto-subscribing to NATS threadId: {}", threadId);
-				bhutanNDIService.connectToNats(threadId, null);
+				bhutanNDIService.connectToNats(threadId);
 			}
 
 			return ResponseEntity.ok(response);
@@ -54,11 +50,17 @@ public class BhutanNDIController {
 
 	@GetMapping("/nats-auth-result/{threadId}")
 	public ResponseEntity<?> getNatsAuthResult(@PathVariable String threadId) {
-		log.debug("NDI auth result requested for threadId: {}", threadId);
-        
-		Object result = bhutanNDIService.getNatsAuthResult(threadId);
-		log.debug("NDI auth result for threadId {}: {}", threadId, result);
-		
+		return toResponse(bhutanNDIService.getNatsAuthResult(threadId));
+	}
+
+	/** Deep-link auto-redirection: the return page sends the wallet's one-time code and its thread id. */
+	@PostMapping("/redirect-result")
+	public ResponseEntity<?> getRedirectResult(@RequestBody Map<String, String> request) {
+		return toResponse(bhutanNDIService.getRedirectAuthResult(request.get("responseCode"), request.get("threadId")));
+	}
+
+	/** 202 while pending, 401 when declined, 400 on other failures, 200 with the login tokens. */
+	private ResponseEntity<?> toResponse(Object result) {
 		if (result == null) {
 			return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("status", "PENDING"));
 		}

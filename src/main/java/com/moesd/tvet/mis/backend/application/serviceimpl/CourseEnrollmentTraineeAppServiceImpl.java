@@ -55,6 +55,8 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 	private final DropdownManagementRepository dropdownManagementRepository;
     private final AssessorTaskAssignmentRepository assessorTaskAssignmentRepository;
     private static final String PROGRAMME_NOT_FOUND = "Programme not found";
+    private static final String KEY_MESSAGE = "message";
+    private static final String KEY_STATUS = "status";
     
 	@Override
 	@Transactional
@@ -71,6 +73,14 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 			// Validate service existence
 			serviceMasterRepository.findById(request.getServiceId())
 					.orElseThrow(() -> new RuntimeException("Service Id not found"));
+
+			// One application per trainee per programme
+			String alreadyApplied = alreadyAppliedMessage(request.getApplicationNo(), request.getCidNo(),
+					request.getReferenceNo());
+			if (alreadyApplied != null) {
+				return ResponseEntity.status(HttpStatus.CONFLICT)
+						.body(Map.of(KEY_MESSAGE, alreadyApplied, KEY_STATUS, HttpStatus.CONFLICT.value()));
+			}
 
 			// Generate application number
 			String applicationNo = generateApplicationNumber.generateApplicationNumber(request.getServiceId());
@@ -124,13 +134,39 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 
 			// Response
 			return ResponseEntity.status(201).body(
-					Map.of("applicationNo", applicationNo, "status", 201, "message", "Trainee submitted successfully"));
+					Map.of("applicationNo", applicationNo, KEY_STATUS, 201, KEY_MESSAGE, "Trainee submitted successfully"));
 
 		} catch (Exception e) {
 		    log.error("Failed to submit Trainee", e);
 		    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-		            .body(Map.of("message", "Failed to submit Trainee"));
+		            .body(Map.of(KEY_MESSAGE, "Failed to submit Trainee"));
 		}
+	}
+
+	/** Checked as soon as the applicant enters the CID / reference no (before filling the form). */
+	@Override
+	public Map<String, Object> checkAlreadyApplied(String courseApplicationNo, String cidNo, String referenceNo) {
+		String message = alreadyAppliedMessage(courseApplicationNo, cidNo, referenceNo);
+		return Map.of("alreadyApplied", message != null, KEY_MESSAGE, message != null ? message : "");
+	}
+
+	/** Message when this CID (or reference no, without a CID) already applied to the programme; else null. */
+	private String alreadyAppliedMessage(String courseApplicationNo, String cidNo, String referenceNo) {
+		String courseNo = trimToNull(courseApplicationNo);
+		if (courseNo == null) {
+			return null; // the programme lookup reports the missing programme
+		}
+		String cid = trimToNull(cidNo);
+		if (cid != null) {
+			return courseEnrollmentTraineeAppRepository.existsCitizenInCourse(courseNo, cid)
+					? "You have already applied for this programme with CID " + cid + "."
+					: null;
+		}
+		String reference = trimToNull(referenceNo);
+		if (reference != null && courseEnrollmentTraineeAppRepository.existsReferenceInCourse(courseNo, reference)) {
+			return "You have already applied for this programme with reference no " + reference + ".";
+		}
+		return null;
 	}
 
 	// ---- Gyalsung value helpers (bad / empty values are stored as null, never fail the submit) ----
@@ -259,11 +295,11 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 			}
 			// end newly added
 			// Return response
-			return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("status", HttpStatus.CREATED.value()));
+			return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(KEY_STATUS, HttpStatus.CREATED.value()));
 
 		} catch (Exception e) {
 			log.error("Error submitting trainees : {}", e.getMessage(), e);
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message",
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(KEY_MESSAGE,
 					"Failed to submit trainees course", "error", e.getMessage(), "timestamp", LocalDateTime.now()));
 		}
 	}
@@ -410,11 +446,11 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 			workTaskFlowService.updateTaskFlow(request.getApplicationNo(), taskStatusId, roleService.getNextRoleId(),
 					request.getUserId(), request.getRemarks());
 			// Return response
-			return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("status", HttpStatus.CREATED.value()));
+			return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(KEY_STATUS, HttpStatus.CREATED.value()));
 
 		} catch (Exception e) {
 			log.error("Error submitting trainees : {}", e.getMessage(), e);
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message",
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(KEY_MESSAGE,
 					"Failed to submit trainees course", "error", e.getMessage(), "timestamp", LocalDateTime.now()));
 		}
 	}
@@ -447,11 +483,11 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 				// Save all updated trainees
 				courseEnrollmentTraineeAppRepository.saveAll(trainees);
 			}
-			return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("status", HttpStatus.CREATED.value()));
+			return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(KEY_STATUS, HttpStatus.CREATED.value()));
 
 		} catch (Exception e) {
 			log.error("Error submitting trainees : {}", e.getMessage(), e);
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message",
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(KEY_MESSAGE,
 					"Failed to submit trainees course", "error", e.getMessage(), "timestamp", LocalDateTime.now()));
 		}
 	}
@@ -472,16 +508,16 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 	        updateInternalAssessments(request, existingTrainees);
 
 	        return ResponseEntity.status(HttpStatus.CREATED)
-	                .body(Map.of("status", HttpStatus.CREATED.value()));
+	                .body(Map.of(KEY_STATUS, HttpStatus.CREATED.value()));
 
 	    } catch (RecordNotFoundException e) {
 	        log.error("Record not found: {}", e.getMessage(), e);
 	        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-	                .body(Map.of("message", e.getMessage(), "timestamp", LocalDateTime.now()));
+	                .body(Map.of(KEY_MESSAGE, e.getMessage(), "timestamp", LocalDateTime.now()));
 	    } catch (Exception e) {
 	        log.error("Error submitting trainees: {}", e.getMessage(), e);
 	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(Map.of("message", "Failed to submit trainees course",
+	                .body(Map.of(KEY_MESSAGE, "Failed to submit trainees course",
 	                        "error", e.getMessage(), "timestamp", LocalDateTime.now()));
 	    }
 	}
@@ -653,7 +689,7 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 	    
 	    return ResponseEntity.ok(
 	           Map.of(
-	                 "message", "Trainee removed from selected programme successfully",
+	                 KEY_MESSAGE, "Trainee removed from selected programme successfully",
 	                 "traineeId", request.getTraineeId()
 	          )
 	    );

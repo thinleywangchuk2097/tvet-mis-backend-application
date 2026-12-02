@@ -28,7 +28,9 @@ import com.moesd.tvet.mis.backend.application.model.RoleService;
 import com.moesd.tvet.mis.backend.application.model.SelfAssessmentReport;
 import com.moesd.tvet.mis.backend.application.model.SelfAssessmentReportMember;
 import com.moesd.tvet.mis.backend.application.model.SelfAssessmentReportQualityResponse;
+import com.moesd.tvet.mis.backend.application.model.InstituteRegistrationDetails;
 import com.moesd.tvet.mis.backend.application.repository.DropdownManagementRepository;
+import com.moesd.tvet.mis.backend.application.repository.InstituteRegistrationDetailsRepository;
 import com.moesd.tvet.mis.backend.application.repository.QualityStandardRepository;
 import com.moesd.tvet.mis.backend.application.repository.RecMemberTaskAssignmentRepository;
 import com.moesd.tvet.mis.backend.application.repository.TaskFlowListRepository;
@@ -80,6 +82,7 @@ public class SelfAssessmentReportServiceImpl implements SelfAssessmentReportServ
 	private final ObjectToJson objectTojson;
 	private final RecMemberTaskAssignmentRepository recMemberTaskAssignmentRepository;
 	private final TaskFlowListRepository taskFlowListRepository;
+	private final InstituteRegistrationDetailsRepository instituteRegistrationDetailsRepository;
 
 	// =====================================================================
 	// Submit (Institute)
@@ -330,19 +333,28 @@ public class SelfAssessmentReportServiceImpl implements SelfAssessmentReportServ
 	}
 
 	/**
-	 * On verification the endorsement task goes to the assigned REC members (their user ids from
-	 * tbl_rec_member_task_assignment, comma separated, like accredited courses); otherwise the user sent.
-	 */
-	/**
-	 * Approved SAR: next accreditation renewal date from the final grade (A+ 5 years, A 4, B 3, C 2).
+	 * Approved SAR: next accreditation renewal date from the final grade (A+ 5 years, A 4, B 3, C 2),
+	 * added to the institute's current validity date with its day and month kept
+	 * (2027-11-25 + 4 = 2031-11-25); from today when the institute has no validity date.
 	 * Not Accredited / no grade: no renewal date.
 	 */
 	private void setRenewalDate(SelfAssessmentReport report) {
 		String grade = report.getGrade();
 		int years = InstituteRegistrationServiceImpl.renewalYearsForGrade(grade);
-		report.setRenewalDate(years > 1 ? LocalDate.now().plusYears(years) : null);
+		report.setRenewalDate(years > 1 ? instituteValidity(report.getInstituteId()).plusYears(years) : null);
 		log.info("SAR {} approved with grade {}: renewal date {}", report.getApplicationNo(), grade,
 				report.getRenewalDate());
+	}
+
+	/** The institute's current validity date, or today when it has none. */
+	private LocalDate instituteValidity(Integer instituteId) {
+		if (instituteId == null) {
+			return LocalDate.now();
+		}
+		return instituteRegistrationDetailsRepository.findFirstByInstituteId(instituteId.longValue())
+				.map(InstituteRegistrationDetails::getValidityDate)
+				.map(LocalDateTime::toLocalDate)
+				.orElse(LocalDate.now());
 	}
 
 	private static String nextAssignedUserId(SelfAssessmentReportdto request, Integer statusId,

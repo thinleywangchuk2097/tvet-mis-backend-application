@@ -48,11 +48,10 @@ public class GyalsungApiController {
 
             HttpEntity<String> requestEntity = new HttpEntity<>(headers);
 
-            // 3. Correct API format (QUERY PARAM, not path variable)
-            //    .../getGyalsungDetails?cid=XXXXXXXXXXX  (no trailing "/" before "?")
+            // 3. CID as the last path segment: .../gyalsungdetailsapi/1.0.0/registration/{cid}
             String base = stripTrailingSlashes(gyalsungDataUrl.trim());
             String url = UriComponentsBuilder.fromUriString(base)
-                    .queryParam("cid", citizenshipNo)
+                    .pathSegment(citizenshipNo)
                     .toUriString();
 
             // 4. Call external API

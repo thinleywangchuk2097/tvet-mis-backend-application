@@ -1,7 +1,6 @@
 package com.moesd.tvet.mis.backend.application.serviceimpl;
 
 import java.time.LocalDateTime;
-import java.time.Year;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -68,6 +67,8 @@ import com.moesd.tvet.mis.backend.application.utility.GenerateApplicationNumber;
 import com.moesd.tvet.mis.backend.application.utility.GenerateLicenseNumber;
 import com.moesd.tvet.mis.backend.application.utility.ObjectToJson;
 import com.moesd.tvet.mis.backend.application.utility.NotificationService;
+import com.moesd.tvet.mis.backend.application.utility.PasswordGenerator;
+import com.moesd.tvet.mis.backend.application.utility.NotificationService.Recipient;
 import jakarta.persistence.Tuple;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -224,6 +225,9 @@ public class InstituteRegistrationServiceImpl implements InstituteRegistrationSe
 						serviceId, userId, null);
 			}
 
+			// Acknowledge the submission (with the application no) by SMS and email
+			notifyRegistrationSubmitted(savedRegistration, serviceId);
+
 			// Return response
 			return ResponseEntity.status(HttpStatus.CREATED)
 					.body(Map.of("applicationNo", applicationNo, "id", savedRegistration.getId(), "status",
@@ -360,12 +364,15 @@ public class InstituteRegistrationServiceImpl implements InstituteRegistrationSe
 					// Institute renewal (service 8): validity depends on the latest Self Assessment Report grade:
 					// C = 1 + 1 = 2 years, B = 1 + 2 = 3, A = 1 + 3 = 4, A+ = 1 + 4 = 5, otherwise 1 year
 					// Other renewals (52, 53): 1 year
+					// The years are added to the current validity date (day and month kept),
+					// e.g. 2027-11-25 + 4 years = 2031-11-25
 					LocalDateTime renewedOn = LocalDateTime.now();
 					int validYears = serviceId == INSTITUTE_RENEWAL_SERVICE_ID
 							? renewalYearsForGrade(latestSarGrade(instituteRegistration.getInstituteId()))
 							: 1;
 					instituteRegistration.setInstituteRenewalDate(renewedOn);
-					instituteRegistration.setValidityDate(renewedOn.plusYears(validYears));
+					instituteRegistration.setValidityDate(
+							renewedValidity(instituteRegistration.getValidityDate(), validYears));
 					instituteRegistration.setUpdatedAt(LocalDateTime.now());
 					instituteRegistration.setUpdatedBy(request.getUpdatedBy());
 					
@@ -419,8 +426,8 @@ public class InstituteRegistrationServiceImpl implements InstituteRegistrationSe
 					userRoles.add(userRole);
 					// Set user properties
 					user.setUserId(licenseNo);
-					// initial password: institute name (spaces removed) + current year + "#", e.g. ABCInstitute2026#
-					String plainPassword = initialPassword(request.getInstituteName());
+					// initial password: random (sent to the institute by SMS and email)
+					String plainPassword = PasswordGenerator.generate();
 					user.setPassword(passwordEncoder.encode(plainPassword));
 					user.setFirstName(request.getInstituteName());
 					user.setMiddleName("");
@@ -598,12 +605,6 @@ public class InstituteRegistrationServiceImpl implements InstituteRegistrationSe
 		return regNo;
 	}
 
-	/** Initial login password of a newly registered institute: name without spaces + current year + "#". */
-	private String initialPassword(String instituteName) {
-		String name = instituteName == null ? "" : instituteName.replaceAll("\\s+", "");
-		return name + Year.now().getValue() + "#";
-	}
-
 	private Integer getRoleIdByServiceId(Integer serviceId) {
 		if (serviceId == 7)
 			return 11;
@@ -663,8 +664,19 @@ public class InstituteRegistrationServiceImpl implements InstituteRegistrationSe
 		out.put("additionalYears", years - 1);
 		out.put("currentValidity", registration.getValidityDate() != null
 				? registration.getValidityDate().toLocalDate().toString() : null);
-		out.put("validUntilIfApprovedToday", LocalDateTime.now().plusYears(years).toLocalDate().toString());
+		// same rule as the approval: current validity date + years (key name kept for the pages)
+		out.put("validUntilIfApprovedToday",
+				renewedValidity(registration.getValidityDate(), years).toLocalDate().toString());
 		return out;
+	}
+
+	/**
+	 * New validity after a renewal: the years are added to the current validity date, keeping its
+	 * day and month (2027-11-25 + 4 = 2031-11-25). Without a validity date, from today.
+	 */
+	private static LocalDateTime renewedValidity(LocalDateTime currentValidity, int years) {
+		LocalDateTime base = currentValidity != null ? currentValidity : LocalDateTime.now();
+		return base.plusYears(years);
 	}
 
 	private void saveInstituteRegistrationAudit(InstituteRegistrationDetails registration) {
@@ -808,6 +820,29 @@ public class InstituteRegistrationServiceImpl implements InstituteRegistrationSe
 	private static final int INSTITUTE_CHANGE_SERVICE_ID = 10;
 	private static final int INSTITUTE_CHANGE_APPROVER_ROLE_ID = 22; // then this role approves
 	private static final String TASK_STATUS_NOT_FOUND = "Task Status Id not found";
+
+	/**
+	 * SMS and email to the applicant once a registration / renewal is submitted: institute name,
+	 * application no and status. A failed message never fails the submission.
+	 */
+	private void notifyRegistrationSubmitted(InstituteRegistrationApp registration, Integer serviceId) {
+		try {
+			String name = registration.getProposedInstituteName() == null
+					|| registration.getProposedInstituteName().isBlank() ? "your institute"
+							: registration.getProposedInstituteName();
+			boolean renewal = serviceId != null && (serviceId == INSTITUTE_RENEWAL_SERVICE_ID || serviceId == 52
+					|| serviceId == 53);
+			notificationService.sendStatus(
+					new Recipient(registration.getMobileNo(), registration.getEmailId(), registration.getKeyContactName()),
+					(renewal ? "registration renewal of " : "registration of ") + name, registration.getApplicationNo(),
+					"Submitted", null,
+					"Please keep this application number to track your application. You will be informed of the result by SMS and email.",
+					renewal ? "INSTITUTE_RENEWAL_SUBMITTED" : "INSTITUTE_REGISTRATION_SUBMITTED");
+		} catch (Exception e) {
+			log.warn("Institute registration {} saved but the submission SMS/email failed: {}",
+					registration.getApplicationNo(), e.getMessage());
+		}
+	}
 	// change types on tbl_institute_change_dtls
 	private static final String CHANGE_TYPE_LOCATION = "location";
 	private static final String CHANGE_TYPE_NAME = "name";

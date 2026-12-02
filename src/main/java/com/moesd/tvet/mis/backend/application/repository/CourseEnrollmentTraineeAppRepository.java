@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.NativeQuery;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import com.moesd.tvet.mis.backend.application.model.CourseEnrollmentTraineeApp;
 import jakarta.persistence.Tuple;
 
@@ -158,4 +160,15 @@ public interface CourseEnrollmentTraineeAppRepository extends JpaRepository<Cour
 			+ "  tbl_programme_trainee_enrollment_dtls a "
 			+ "WHERE a.id =?")
 	Optional<CourseEnrollmentTraineeApp> removeTraineeFromSelectedProgramme(Long traineeId);
+
+	// a trainee may apply only once per programme announcement (course application no)
+	@Query("SELECT COUNT(t) > 0 FROM CourseEnrollmentTraineeApp t "
+			+ "WHERE t.course.applicationNo = :courseApplicationNo AND TRIM(t.cidNo) = :cidNo")
+	boolean existsCitizenInCourse(@Param("courseApplicationNo") String courseApplicationNo,
+			@Param("cidNo") String cidNo);
+
+	@Query("SELECT COUNT(t) > 0 FROM CourseEnrollmentTraineeApp t "
+			+ "WHERE t.course.applicationNo = :courseApplicationNo AND TRIM(t.referenceNo) = :referenceNo")
+	boolean existsReferenceInCourse(@Param("courseApplicationNo") String courseApplicationNo,
+			@Param("referenceNo") String referenceNo);
 }
