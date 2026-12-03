@@ -5,6 +5,7 @@ import java.util.Date;
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -51,7 +52,19 @@ public class AddTrainer {
 	
 	private LocalDate joiningDate;
 	
+	/**
+	 * 1 = approved / active, 0 = deleted; while in the Add Trainer workflow (service 2):
+	 * 55 submitted, 56 verified, 58 rejected
+	 */
 	private Integer statusId;
+
+	/** Add Trainer workflow application no (null for trainers added before the workflow) */
+	@Column(name = "application_no", length = 50)
+	private String applicationNo;
+
+	/** Y = active, N = inactive (set from the edit form; separate from statusId 0 = deleted) */
+	@Column(name = "is_active", length = 1)
+	private String active;
 	
 	private String description;
 

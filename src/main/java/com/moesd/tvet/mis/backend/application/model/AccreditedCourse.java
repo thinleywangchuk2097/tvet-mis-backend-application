@@ -45,9 +45,9 @@ public class AccreditedCourse {
 	
 	private String enrolmentCapacity;
 
-	private Date registration_date;
+	private Date registrationDate;
 
-	private String validity_date;
+	private String validityDate;
 
 	private Integer statusId;
 	

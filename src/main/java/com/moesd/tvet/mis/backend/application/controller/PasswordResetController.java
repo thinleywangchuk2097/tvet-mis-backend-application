@@ -6,8 +6,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.moesd.tvet.mis.backend.application.dto.ResetPasswordRequest;
-import com.moesd.tvet.mis.backend.application.serviceImpl.PasswordResetTokenService;
-import com.moesd.tvet.mis.backend.application.serviceImpl.UserServiceImpl;
+import com.moesd.tvet.mis.backend.application.serviceimpl.PasswordResetTokenService;
+import com.moesd.tvet.mis.backend.application.serviceimpl.UserServiceImpl;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -20,7 +20,6 @@ public class PasswordResetController {
     
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@RequestBody ResetPasswordRequest request) {
-    	//System.out.println(request.getEmail());
         try {
         	boolean emailSent = tokenService.sendPasswordResetToken(request.getEmail());
         	if (emailSent) {
@@ -34,11 +33,13 @@ public class PasswordResetController {
     
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest request) {
-        if (!tokenService.validateToken(request.getToken())) {
+        String email;
+        try {
+            // signature, expiry and single use (the link dies once the password has changed)
+            email = tokenService.verifyAndGetEmail(request.getToken());
+        } catch (PasswordResetTokenService.InvalidTokenException e) {
             return ResponseEntity.badRequest().body("Invalid or Expired token");
         }
-        
-        String email = tokenService.getEmailFromToken(request.getToken());
         userServiceImpl.updatePassword(email, request.getNewPassword());
         return ResponseEntity.ok("Password updated successfully");
     }

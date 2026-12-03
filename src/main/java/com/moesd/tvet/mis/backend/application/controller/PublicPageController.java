@@ -45,6 +45,12 @@ public class PublicPageController {
 	}
 
 	// Headline figures for the home page "TVET by the numbers" card
+	// "Key TVET indicators" table on the home page (live counts, public / private)
+	@GetMapping("/key-indicators")
+	public List<Map<String, Object>> getKeyIndicators() {
+		return publicPageService.getKeyIndicators();
+	}
+
 	@GetMapping("/home-stats")
 	public Map<String, Object> getHomeStats() {
 		return publicPageService.getHomeStats();

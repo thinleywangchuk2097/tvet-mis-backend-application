@@ -33,4 +33,6 @@ public interface CourseEnrollmentTraineeAppService {
 	
 	
 	
+
+	java.util.Map<String, Object> checkAlreadyApplied(String courseApplicationNo, String cidNo, String referenceNo);
 }

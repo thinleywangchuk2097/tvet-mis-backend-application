@@ -41,11 +41,27 @@ public class AddTrainerDto {
 
 	private Integer statusId;
 
+	/** Y = active, N = inactive */
+	private String active;
+
 	private String description;
 
 	private Integer createdBy;
 
 	private Integer updatedBy;
+
+	// ---- Add Trainer workflow (service 2) ----
+	private String applicationNo;
+
+	private Integer serviceId;
+
+	/** role acting on the application (submit: first reviewer; verify: the reviewer's own role) */
+	private Integer assignedRoleId;
+
+	/** acting user (reviewer) */
+	private String userId;
+
+	private String remarks;
 	// Documents
 	//private Documentdto[] documents;
 

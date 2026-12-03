@@ -11,11 +11,11 @@ public interface BhutanNDIService {
 
 	Map<String, Object> createProofRequest(BhutanNDIToken token);
 
-	ResponseEntity<?> processNatsResponse(JsonNode payload);
-
 	ResponseEntity<?> processAuthNatsResponse(JsonNode payload);
 
-	void connectToNats(String threadId, String sessionKey);
+	void connectToNats(String threadId);
 
 	Object getNatsAuthResult(String threadId);
+
+	Object getRedirectAuthResult(String responseCode, String threadId);
 }

@@ -18,7 +18,6 @@ import com.moesd.tvet.mis.backend.application.exception.RecordNotFoundException;
 import com.moesd.tvet.mis.backend.application.dto.InstituteChangeVerifyDto;
 import com.moesd.tvet.mis.backend.application.dto.InstituteRegistrationdto;
 import com.moesd.tvet.mis.backend.application.service.InstituteRegistrationService;
-
 import jakarta.persistence.Tuple;
 import lombok.RequiredArgsConstructor;
 
@@ -29,6 +28,7 @@ public class InstituteRegistrationController {
 
 	private final InstituteRegistrationService instituteRegistrationService;
 	private static final String MESSAGE_KEY = "Your application is already submitted for Registration";
+	private static final String MESSAGE_FIELD = "message";
 
 	@PostMapping("/submit")
 	public ResponseEntity<?> registerInstitute(@RequestBody InstituteRegistrationdto request) {
@@ -54,14 +54,14 @@ public class InstituteRegistrationController {
 			StatusResult result = resolveStatus(proposalStatusId, registrationStatusId, applicationNo);
 
 			response.put("data", dataMap);
-			response.put("message", result.message());
+			response.put(MESSAGE_FIELD, result.message());
 			response.put("alreadySubmitted", result.alreadySubmitted());
 
 			return ResponseEntity.ok(response);
 		}
 
 		Map<String, String> errorResponse = new HashMap<>();
-		errorResponse.put("message", "No application found for application number: " + applicationNo);
+		errorResponse.put(MESSAGE_FIELD, "No application found for application number: " + applicationNo);
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
 	}
 
@@ -94,7 +94,6 @@ public class InstituteRegistrationController {
 	private record StatusResult(String message, boolean alreadySubmitted) {
 	}
 
-	//@PreAuthorize("hasAnyAuthority('7', '22', '23')")
 	@GetMapping("/get-institute-application-details/{application_no}")
 	public ResponseEntity<List<ObjectNode>> getInstituteRegistrationDetails(
 			@PathVariable("application_no") String applicationNo) {
@@ -157,7 +156,7 @@ public class InstituteRegistrationController {
 		try {
 			return ResponseEntity.ok(instituteRegistrationService.getRenewalValidity(registrationNo, serviceId));
 		} catch (RecordNotFoundException e) {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(MESSAGE_FIELD, e.getMessage()));
 		}
 	}
 

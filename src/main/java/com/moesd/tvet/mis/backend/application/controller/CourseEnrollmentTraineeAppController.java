@@ -1,6 +1,7 @@
 package com.moesd.tvet.mis.backend.application.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -8,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import tools.jackson.databind.node.ObjectNode;
@@ -26,6 +28,14 @@ public class CourseEnrollmentTraineeAppController {
 	@PostMapping("/submit")
 	public ResponseEntity<?> submitTrainee(@RequestBody CourseEnrollmentTraineeAppdto request) {
 		return (courseEnrollmentTraineeAppService.submitTrainee(request));
+	}
+
+	/** Has this CID / reference no already applied to the programme? (checked while filling the form) */
+	@GetMapping("/check-applied")
+	public ResponseEntity<Map<String, Object>> checkAlreadyApplied(@RequestParam String courseApplicationNo,
+			@RequestParam(required = false) String cidNo, @RequestParam(required = false) String referenceNo) {
+		return ResponseEntity.ok(courseEnrollmentTraineeAppService.checkAlreadyApplied(courseApplicationNo, cidNo,
+				referenceNo));
 	}
 
 	@GetMapping("/get-applicant-details/{application_no}")

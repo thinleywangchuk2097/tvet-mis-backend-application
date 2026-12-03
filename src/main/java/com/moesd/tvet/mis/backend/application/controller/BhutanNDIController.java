@@ -13,7 +13,6 @@ import com.moesd.tvet.mis.backend.application.model.BhutanNDIToken;
 import com.moesd.tvet.mis.backend.application.service.BhutanNDIService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import tools.jackson.databind.JsonNode;
 
 @Slf4j
 @RestController
@@ -22,11 +21,6 @@ import tools.jackson.databind.JsonNode;
 public class BhutanNDIController {
 
 	private final BhutanNDIService bhutanNDIService;
-
-	@PostMapping("/get-token")
-	public ResponseEntity<?> getNDIToken() {
-		return ResponseEntity.ok(bhutanNDIService.getValidToken());
-	}
 
 	@PostMapping("/create-proof-request")
 	public ResponseEntity<?> createProofRequests() {
@@ -43,7 +37,7 @@ public class BhutanNDIController {
 			String threadId = extractThreadId(response);
 			if (threadId != null) {
 				log.info("Auto-subscribing to NATS threadId: {}", threadId);
-				bhutanNDIService.connectToNats(threadId, null);
+				bhutanNDIService.connectToNats(threadId);
 			}
 
 			return ResponseEntity.ok(response);
@@ -56,9 +50,17 @@ public class BhutanNDIController {
 
 	@GetMapping("/nats-auth-result/{threadId}")
 	public ResponseEntity<?> getNatsAuthResult(@PathVariable String threadId) {
+		return toResponse(bhutanNDIService.getNatsAuthResult(threadId));
+	}
 
-		Object result = bhutanNDIService.getNatsAuthResult(threadId);
+	/** Deep-link auto-redirection: the return page sends the wallet's one-time code and its thread id. */
+	@PostMapping("/redirect-result")
+	public ResponseEntity<?> getRedirectResult(@RequestBody Map<String, String> request) {
+		return toResponse(bhutanNDIService.getRedirectAuthResult(request.get("responseCode"), request.get("threadId")));
+	}
 
+	/** 202 while pending, 401 when declined, 400 on other failures, 200 with the login tokens. */
+	private ResponseEntity<?> toResponse(Object result) {
 		if (result == null) {
 			return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("status", "PENDING"));
 		}
@@ -72,16 +74,6 @@ public class BhutanNDIController {
 		}
 
 		return ResponseEntity.ok(result);
-	}
-
-	@PostMapping("/return-nats-response")
-	public ResponseEntity<?> returnNDINatsResponse(@RequestBody JsonNode payload) {
-		return bhutanNDIService.processNatsResponse(payload);
-	}
-
-	@PostMapping("/nats-response-auth")
-	public ResponseEntity<?> bhutanNDIAuthNatsResponse(@RequestBody JsonNode payload) {
-		return bhutanNDIService.processAuthNatsResponse(payload);
 	}
 
 	private String extractThreadId(Map<String, Object> response) {

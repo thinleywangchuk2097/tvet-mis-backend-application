@@ -19,6 +19,8 @@ public interface PublicPageService {
 
 	Map<String, Object> getHomeStats();
 
+	List<Map<String, Object>> getKeyIndicators();
+
 	List<Map<String, Object>> getNcsPublications();
 
 	List<Map<String, Object>> getCurriculumPublications();
