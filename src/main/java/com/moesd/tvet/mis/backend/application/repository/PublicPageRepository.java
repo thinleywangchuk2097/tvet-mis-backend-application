@@ -195,7 +195,7 @@ public class PublicPageRepository {
 				row("Accredited training providers", split("s.institute_id",
 						" FROM tbl_self_assessment_report_dtls s " + String.format(OWNER_JOIN, "s.institute_id")
 								+ " WHERE s.status_id = 57 AND s.grade IN " + SAR_ACCREDITED_GRADES)),
-				row("Registered Assessment Centre Accreditation",
+				row("Accredited Assessment Centre",
 						split(INSTITUTE_KEY, INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 4")),
 				row("Registered SES Centre",
 						split(INSTITUTE_KEY, INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 36")))));
@@ -210,15 +210,15 @@ public class PublicPageRepository {
 				totalOnly("Assessors", professionals(32)))));
 
 		groups.add(group("Programmes & enrolment", List.of(
-				row("Registered Non-BQF programmes", split("c.id", " FROM tbl_non_accredited_course_dtls c "
+				row("Non-BQF Programmes", split("c.id", " FROM tbl_non_accredited_course_dtls c "
 						+ String.format(OWNER_JOIN, "c.institute_id") + " WHERE c.status_id = 57")),
-				row("Accredited programmes (BQF programmes)", split("c.id", " FROM tbl_accredited_course_dtls c "
+				row("BQF Programmes", split("c.id", " FROM tbl_accredited_course_dtls c "
 						+ String.format(OWNER_JOIN, "c.institute_id") + " WHERE c.status_id = 57")),
-				// applications to announced programmes (37 BQF, 38 non-BQF); re-assessment copies not counted again
-				row("Enrolment in accredited (BQF programmes)",
-						split(TRAINEE_KEY, TRAINEE_FROM + " WHERE a.service_id = 37 AND t.parent_failed_id IS NULL")),
-				row("Enrolment in Non-BQF programmes",
-						split(TRAINEE_KEY, TRAINEE_FROM + " WHERE a.service_id = 38 AND t.parent_failed_id IS NULL")))));
+				// applications to announced programmes (38 non-BQF, 37 BQF); re-assessment copies not counted again
+				row("Enrollment in Non-BQF Programmes",
+						split(TRAINEE_KEY, TRAINEE_FROM + " WHERE a.service_id = 38 AND t.parent_failed_id IS NULL")),
+				row("Enrollment in BQF Programmes",
+						split(TRAINEE_KEY, TRAINEE_FROM + " WHERE a.service_id = 37 AND t.parent_failed_id IS NULL")))));
 
 		groups.add(group("Certification", List.of(
 				// certificates issued, by certification level (37/42 BQF course + re-assessment, 39/41 RPL + re-assessment)
