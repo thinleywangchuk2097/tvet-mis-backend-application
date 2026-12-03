@@ -42,6 +42,11 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 	private final LoginRateLimiter loginRateLimiter;
 	private static final int MAX_FAILED_ATTEMPTS = 5;
 	private static final Duration LOCK_DURATION = Duration.ofMinutes(10);
+	// error response keys: {status, error, message}
+	private static final String KEY_STATUS = "status";
+	private static final String KEY_ERROR = "error";
+	private static final String KEY_MESSAGE = "message";
+	private static final String RETRY_AFTER = "Retry-After";
 	
 	@Override
 	@Transactional
@@ -53,15 +58,15 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 		// 1. Per-IP rate limit
 		if (!loginRateLimiter.resolveIpBucket(ip).tryConsume(1)) {
 			log.warn("Rate limit exceeded for IP: {}", ip);
-			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "60").body(Map.of("status",
-					429, "error", "Too Many Requests", "message", "Too many login attempts. Please try again later."));
+			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(RETRY_AFTER, "60")
+					.body(errorBody(HttpStatus.TOO_MANY_REQUESTS, "Too many login attempts. Please try again later."));
 		}
 
 		// 2. Per-account rate limit
 		if (!loginRateLimiter.resolveAccountBucket(username).tryConsume(1)) {
 			log.warn("Rate limit exceeded for username: {}", username);
-			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "60")
-					.body(Map.of("status", 429, "error", "Too Many Requests", "message",
+			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header(RETRY_AFTER, "60")
+					.body(errorBody(HttpStatus.TOO_MANY_REQUESTS,
 							"Too many login attempts for this account. Please try again later."));
 		}
 
@@ -71,8 +76,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 			User u = userOpt.get();
 			if (u.getLockUntil() != null && u.getLockUntil().isAfter(LocalDateTime.now())) {
 				log.warn("Account locked: {}", username);
-				return ResponseEntity.status(HttpStatus.LOCKED).body(Map.of("status", 423, "error", "Locked", "message",
-						"Account is temporarily locked. Try again later."));
+				return ResponseEntity.status(HttpStatus.LOCKED)
+						.body(errorBody(HttpStatus.LOCKED, "Account is temporarily locked. Try again later."));
 			}
 		}
 
@@ -112,13 +117,13 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 			});
 
 			log.warn("Authentication failed for username: {}", username);
-			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("status", 401, "error", "Unauthorized",
-					"message", "Invalid credentials. Please check your userId and password."));
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+					.body(errorBody(HttpStatus.UNAUTHORIZED, "Invalid credentials. Please check your userId and password."));
 
 		} catch (Exception e) {
 			log.error("Authentication error for username: {}", username, e);
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("status", 500, "error",
-					"Internal Server Error", "message", "An unexpected error occurred during authentication."));
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorBody(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred during authentication."));
 		}
 	}
 
@@ -201,8 +206,12 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 		} catch (Exception e) {
 			log.error("Bhutan NDI authentication failed for username: {}", request.getUsername(), e);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-					.body(Map.of("status", HttpStatus.INTERNAL_SERVER_ERROR.value(), "error", "Internal Server Error",
-							"message", "An unexpected error occurred. Please try again later."));
+					.body(errorBody(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred. Please try again later."));
 		}
+	}
+
+	/** Error body {status: 429, error: "Too Many Requests", message: ...} (error = the standard HTTP reason). */
+	private static Map<String, Object> errorBody(HttpStatus status, String message) {
+		return Map.of(KEY_STATUS, status.value(), KEY_ERROR, status.getReasonPhrase(), KEY_MESSAGE, message);
 	}
 }
