@@ -140,11 +140,12 @@ public class PublicPageRepository {
 		stats.put("programsOffered", count(
 				"SELECT (SELECT COUNT(*) FROM tbl_accredited_course_dtls WHERE status_id = 57) "
 						+ "+ (SELECT COUNT(*) FROM tbl_non_accredited_course_dtls WHERE status_id = 57)"));
-		// registered trainers (tbl_trainer_dtls, AddTrainer): active ones only (deleted = status 0),
+		// registered trainers (tbl_trainer_dtls, AddTrainer): approved ones only (status 1; 0 deleted,
+		// 55 / 56 in review, 58 rejected),
 		// each person once even if listed by more than one institute
 		stats.put("registeredTrainers", count(
 				"SELECT COUNT(DISTINCT COALESCE(NULLIF(citizen_id, ''), NULLIF(work_permit_no, ''), CONCAT('id-', id))) "
-						+ "FROM tbl_trainer_dtls WHERE COALESCE(status_id, 1) <> 0"));
+						+ "FROM tbl_trainer_dtls WHERE COALESCE(status_id, 1) = 1"));
 		// trainee applications to announced programmes
 		stats.put("traineesEnrolled", count("SELECT COUNT(*) FROM tbl_programme_trainee_enrollment_dtls"));
 		// Dzongkhags with at least one approved registered provider
@@ -193,9 +194,9 @@ public class PublicPageRepository {
 						split("i.institute_id", INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 36")))));
 
 		groups.add(group("Registered professionals", List.of(
-				// active trainers, by the institute that listed them
+				// approved trainers (status 1), by the institute that listed them
 				row("Trainers", split(TRAINER_KEY, " FROM tbl_trainer_dtls t " + String.format(OWNER_JOIN, "t.institute_id")
-						+ " WHERE COALESCE(t.status_id, 1) <> 0")),
+						+ " WHERE COALESCE(t.status_id, 1) = 1")),
 				// approved registrations: 5 accreditor, 3 QMS auditor, 32 assessor (no ownership split)
 				totalOnly("Accreditors", professionals(5)),
 				totalOnly("QMS auditors", professionals(3)),

@@ -34,6 +34,24 @@ public class AddTrainerController {
 		return ResponseEntity.ok(trainer);
 	}
 
+	// Add Trainer page: approved, in-review and rejected trainers with their status
+	@GetMapping("/institute-trainers/{institute_id}")
+	public ResponseEntity<List<ObjectNode>> getInstituteTrainers(@PathVariable("institute_id") Integer instituteId) {
+		return ResponseEntity.ok(addTrainerService.getInstituteTrainers(instituteId));
+	}
+
+	// Add Trainer workflow (service 2): application details for the reviewer
+	@GetMapping("/get-details/{applicationNo}")
+	public ResponseEntity<List<ObjectNode>> getTrainerByApplicationNo(@PathVariable String applicationNo) {
+		return ResponseEntity.ok(addTrainerService.getTrainerByApplicationNo(applicationNo));
+	}
+
+	// Add Trainer workflow: verify (56) / approve (57) / reject (58)
+	@PostMapping("/verify")
+	public ResponseEntity<?> verifyTrainer(@RequestBody AddTrainerDto request) {
+		return addTrainerService.verifyTrainer(request);
+	}
+
 	@PostMapping("/update")
 	public ResponseEntity<?> updateTrainer(@RequestBody AddTrainerDto request) {
 		return addTrainerService.updateTrainer(request);

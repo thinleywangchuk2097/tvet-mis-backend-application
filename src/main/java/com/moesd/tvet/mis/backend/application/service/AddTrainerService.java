@@ -28,4 +28,13 @@ public interface AddTrainerService {
 	 * Body: found, message, data (name, genderId, qualificationId, workExperience).
 	 */
 	Map<String, Object> findInstituteTrainer(String citizenId, Integer instituteId);
+
+	/** Add Trainer page list: approved, in-review and rejected trainers of the institute (with status name). */
+	List<ObjectNode> getInstituteTrainers(Integer instituteId);
+
+	/** One Add Trainer application for the reviewer's view page. */
+	List<ObjectNode> getTrainerByApplicationNo(String applicationNo);
+
+	/** Verify / approve / reject an Add Trainer application (workflow service 2). */
+	ResponseEntity<?> verifyTrainer(AddTrainerDto request);
 }
