@@ -103,7 +103,7 @@ public class BhutanNDIServiceImpl implements BhutanNDIService {
 	private String natsSeed;
 
 	/** Return page for deep-link auto-redirection (must be registered with Bhutan NDI); blank = off */
-	@Value("${ndi.redirect-uri:}")
+	@Value("${app.frontend-url:}/auth/login-ndi-qrcode")
 	private String redirectUri;
 
 	private final RestTemplate restTemplate = new RestTemplate();
