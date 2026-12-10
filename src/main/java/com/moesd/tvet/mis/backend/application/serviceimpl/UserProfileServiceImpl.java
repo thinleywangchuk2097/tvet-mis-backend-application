@@ -39,7 +39,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 	@Value("${profile.image.upload-dir}")
 	private String uploadDir;
 
-	@Value("${profile.image.base-url}")
+	@Value("${app.frontend-url}")
 	private String imageBaseUrl;
 
 	@Override

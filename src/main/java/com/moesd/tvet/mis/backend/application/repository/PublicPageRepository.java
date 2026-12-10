@@ -159,6 +159,13 @@ public class PublicPageRepository {
 
 	// owning institute's type (tbl_dropdown_child_master): 96 Public Institute, 97 Private Institute.
 	// Records without either type are left out of both columns but still counted in the total.
+	// result columns / row keys of the indicator counts (public, private, total)
+	private static final String PUB = "pub";
+	private static final String PVT = "pvt";
+	private static final String TOTAL = "total";
+	// distinct keys counted per row
+	private static final String INSTITUTE_KEY = "i.institute_id";
+	private static final String TRAINEE_KEY = "t.id";
 	private static final String IS_PUBLIC = "i.institute_type_id = 96";
 	private static final String IS_PRIVATE = "i.institute_type_id = 97";
 	// joins the owning institute (alias i) for an institute id column
@@ -183,15 +190,15 @@ public class PublicPageRepository {
 		groups.add(group("Providers & centres", List.of(
 				// approved registrations: 7 training institute, 4 assessment centre, 36 SES centre
 				row("Registered TVET Provider",
-						split("i.institute_id", INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 7")),
+						split(INSTITUTE_KEY, INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 7")),
 				// institutes whose approved self-assessment report earned an accreditation grade
 				row("Accredited training providers", split("s.institute_id",
 						" FROM tbl_self_assessment_report_dtls s " + String.format(OWNER_JOIN, "s.institute_id")
 								+ " WHERE s.status_id = 57 AND s.grade IN " + SAR_ACCREDITED_GRADES)),
-				row("Registered Assessment Centre Accreditation",
-						split("i.institute_id", INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 4")),
+				row("Accredited Assessment Centre",
+						split(INSTITUTE_KEY, INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 4")),
 				row("Registered SES Centre",
-						split("i.institute_id", INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 36")))));
+						split(INSTITUTE_KEY, INSTITUTE_FROM + " WHERE i.status_id = 57 AND i.service_id = 36")))));
 
 		groups.add(group("Registered professionals", List.of(
 				// approved trainers (status 1), by the institute that listed them
@@ -203,15 +210,15 @@ public class PublicPageRepository {
 				totalOnly("Assessors", professionals(32)))));
 
 		groups.add(group("Programmes & enrolment", List.of(
-				row("Registered Non-BQF programmes", split("c.id", " FROM tbl_non_accredited_course_dtls c "
+				row("Non-BQF Programmes", split("c.id", " FROM tbl_non_accredited_course_dtls c "
 						+ String.format(OWNER_JOIN, "c.institute_id") + " WHERE c.status_id = 57")),
-				row("Accredited programmes (BQF programmes)", split("c.id", " FROM tbl_accredited_course_dtls c "
+				row("BQF Programmes", split("c.id", " FROM tbl_accredited_course_dtls c "
 						+ String.format(OWNER_JOIN, "c.institute_id") + " WHERE c.status_id = 57")),
-				// applications to announced programmes (37 BQF, 38 non-BQF); re-assessment copies not counted again
-				row("Enrolment in accredited (BQF programmes)",
-						split("t.id", TRAINEE_FROM + " WHERE a.service_id = 37 AND t.parent_failed_id IS NULL")),
-				row("Enrolment in Non-BQF programmes",
-						split("t.id", TRAINEE_FROM + " WHERE a.service_id = 38 AND t.parent_failed_id IS NULL")))));
+				// applications to announced programmes (38 non-BQF, 37 BQF); re-assessment copies not counted again
+				row("Enrollment in Non-BQF Programmes",
+						split(TRAINEE_KEY, TRAINEE_FROM + " WHERE a.service_id = 38 AND t.parent_failed_id IS NULL")),
+				row("Enrollment in BQF Programmes",
+						split(TRAINEE_KEY, TRAINEE_FROM + " WHERE a.service_id = 37 AND t.parent_failed_id IS NULL")))));
 
 		groups.add(group("Certification", List.of(
 				// certificates issued, by certification level (37/42 BQF course + re-assessment, 39/41 RPL + re-assessment)
@@ -228,18 +235,18 @@ public class PublicPageRepository {
 	private static Map<String, Object> row(String name, Long[] counts) {
 		Map<String, Object> row = new java.util.LinkedHashMap<>();
 		row.put("name", name);
-		row.put("pub", counts[0]);
-		row.put("pvt", counts[1]);
-		row.put("total", counts[2]);
+		row.put(PUB, counts[0]);
+		row.put(PVT, counts[1]);
+		row.put(TOTAL, counts[2]);
 		return row;
 	}
 
 	private static Map<String, Object> totalOnly(String name, Long total) {
 		Map<String, Object> row = new java.util.LinkedHashMap<>();
 		row.put("name", name);
-		row.put("pub", null);
-		row.put("pvt", null);
-		row.put("total", total);
+		row.put(PUB, null);
+		row.put(PVT, null);
+		row.put(TOTAL, total);
 		return row;
 	}
 
@@ -248,7 +255,7 @@ public class PublicPageRepository {
 		String sql = "SELECT " + splitColumns(keyExpr) + fromWhere;
 		try {
 			Map<String, Object> r = jdbcTemplate.queryForMap(sql);
-			return new Long[] { toLong(r.get("pub")), toLong(r.get("pvt")), toLong(r.get("total")) };
+			return new Long[] { toLong(r.get(PUB)), toLong(r.get(PVT)), toLong(r.get(TOTAL)) };
 		} catch (DataAccessException e) {
 			log.warn("Key indicator query failed: {}", e.getMostSpecificCause().getMessage());
 			return new Long[] { null, null, null };
@@ -256,9 +263,9 @@ public class PublicPageRepository {
 	}
 
 	private static String splitColumns(String keyExpr) {
-		return "COUNT(DISTINCT CASE WHEN " + IS_PUBLIC + " THEN " + keyExpr + " END) AS pub, "
-				+ "COUNT(DISTINCT CASE WHEN " + IS_PRIVATE + " THEN " + keyExpr + " END) AS pvt, "
-				+ "COUNT(DISTINCT " + keyExpr + ") AS total ";
+		return "COUNT(DISTINCT CASE WHEN " + IS_PUBLIC + " THEN " + keyExpr + " END) AS " + PUB + ", "
+				+ "COUNT(DISTINCT CASE WHEN " + IS_PRIVATE + " THEN " + keyExpr + " END) AS " + PVT + ", "
+				+ "COUNT(DISTINCT " + keyExpr + ") AS " + TOTAL + " ";
 	}
 
 	private Long professionals(int serviceId) {
@@ -268,7 +275,7 @@ public class PublicPageRepository {
 
 	/** Certificates issued for the given announcement services, with one sub-row per certification level. */
 	private Map<String, Object> certificatesRow(String name, String serviceIds) {
-		String sql = "SELECT COALESCE(lvl.name, 'Other') AS level_name, " + splitColumns("t.id")
+		String sql = "SELECT COALESCE(lvl.name, 'Other') AS level_name, " + splitColumns(TRAINEE_KEY)
 				+ TRAINEE_FROM + " LEFT JOIN tbl_dropdown_child_master lvl ON lvl.id = a.certification_level_id "
 				+ " WHERE a.service_id IN (" + serviceIds + ")" + CERTIFIED
 				+ " GROUP BY COALESCE(lvl.name, 'Other'), a.certification_level_id ORDER BY a.certification_level_id";
@@ -278,7 +285,7 @@ public class PublicPageRepository {
 			long pvt = 0;
 			long total = 0;
 			for (Map<String, Object> r : jdbcTemplate.queryForList(sql)) {
-				Long[] counts = { toLong(r.get("pub")), toLong(r.get("pvt")), toLong(r.get("total")) };
+				Long[] counts = { toLong(r.get(PUB)), toLong(r.get(PVT)), toLong(r.get(TOTAL)) };
 				pub += counts[0];
 				pvt += counts[1];
 				total += counts[2];

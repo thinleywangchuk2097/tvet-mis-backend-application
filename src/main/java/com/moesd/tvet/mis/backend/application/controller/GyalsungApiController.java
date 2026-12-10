@@ -48,7 +48,7 @@ public class GyalsungApiController {
 
             HttpEntity<String> requestEntity = new HttpEntity<>(headers);
 
-            // 3. CID as the last path segment: .../gyalsungdetailsapi/1.0.0/registration/{cid}
+            // 3. The CID is added as the last path segment of the Gyalsung registration URL
             String base = stripTrailingSlashes(gyalsungDataUrl.trim());
             String url = UriComponentsBuilder.fromUriString(base)
                     .pathSegment(citizenshipNo)
@@ -76,7 +76,7 @@ public class GyalsungApiController {
         }
     }
 
-	// removes trailing "/" characters with a simple loop (no regex, so no backtracking)
+	// Removes trailing slashes with a simple loop: no regex, so no backtracking
 	private static String stripTrailingSlashes(String url) {
 		int end = url.length();
 		while (end > 0 && url.charAt(end - 1) == '/') {

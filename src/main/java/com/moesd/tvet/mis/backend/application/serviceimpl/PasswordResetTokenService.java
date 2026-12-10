@@ -34,11 +34,11 @@ public class PasswordResetTokenService {
     @Value("${app.secret-hex}")
     private String secretHex;
 
-    /** Frontend base URL for the reset link (APP_FRONTEND_URL in the ConfigMap) */
     @Value("${app.frontend-url}")
     private String frontendUrl;
     
-    private static final String PASSWORD_FINGERPRINT = "pwf";
+    /** token claim holding a fingerprint of the current hash, so a used / outdated link stops working */
+    private static final String FINGERPRINT_CLAIM = "pwf";
 
     private SecretKey jwtSecretKey;
     
@@ -53,7 +53,6 @@ public class PasswordResetTokenService {
     public boolean sendPasswordResetToken(String email) {
         User user = userRepository.findByEmailId(email)
             .orElseThrow(() -> new RuntimeException("User not found"));
-        System.out.println("below the user");
         
         String token = generateToken(user);
        
@@ -70,7 +69,7 @@ public class PasswordResetTokenService {
     private String generateToken(User user) {
         return Jwts.builder()
             .subject(user.getEmailId())
-            .claim(PASSWORD_FINGERPRINT, passwordFingerprint(user))
+            .claim(FINGERPRINT_CLAIM, passwordFingerprint(user))
             .issuedAt(new Date())
             .expiration(new Date(System.currentTimeMillis() + expiration))
             .signWith(jwtSecretKey, Jwts.SIG.HS256)
@@ -93,7 +92,7 @@ public class PasswordResetTokenService {
         User user = userRepository.findByEmailId(claims.getSubject())
             .orElseThrow(() -> new InvalidTokenException("Invalid password reset token", null));
         String expected = passwordFingerprint(user);
-        String actual = claims.get(PASSWORD_FINGERPRINT, String.class);
+        String actual = claims.get(FINGERPRINT_CLAIM, String.class);
         if (actual == null || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
                 actual.getBytes(StandardCharsets.UTF_8))) {
             throw new InvalidTokenException("Password reset token already used", null);

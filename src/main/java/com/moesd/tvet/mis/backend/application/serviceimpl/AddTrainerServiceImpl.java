@@ -192,6 +192,7 @@ public class AddTrainerServiceImpl implements AddTrainerService {
     @Override
     public String checkTrainerConflict(String citizenId, String workPermitNo, Integer instituteId, Long excludeId) {
         String idLabel = hasText(citizenId) ? "Citizen ID " + citizenId.trim() : "Work Permit No " + workPermitNo;
+        String trainerWith = "Trainer with " + idLabel; // start of every message below
         List<AddTrainer> current = findMatchingTrainers(citizenId, workPermitNo).stream()
             .filter(t -> isLive(t.getStatusId()))
             .filter(t -> excludeId == null || !excludeId.equals(t.getId()))
@@ -202,13 +203,13 @@ public class AddTrainerServiceImpl implements AddTrainerService {
             .findFirst();
         if (sameInstitute.isPresent()) {
             return isInReview(sameInstitute.get().getStatusId())
-                ? "Trainer with " + idLabel + " has already been submitted and is awaiting approval."
-                : "Trainer with " + idLabel + " is already registered in your institute.";
+                ? trainerWith + " has already been submitted and is awaiting approval."
+                : trainerWith + " is already registered in your institute.";
         }
         return current.stream()
             .filter(t -> !"N".equalsIgnoreCase(t.getActive()))
             .findFirst()
-            .map(t -> "Trainer with " + idLabel + " is currently active at " + instituteName(t.getInstituteId())
+            .map(t -> trainerWith + " is currently active at " + instituteName(t.getInstituteId())
                 + ". The trainer must be made inactive there before being added to your institute.")
             .orElse(null);
     }
