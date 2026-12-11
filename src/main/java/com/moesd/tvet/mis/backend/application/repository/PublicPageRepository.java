@@ -268,9 +268,11 @@ public class PublicPageRepository {
 				+ "COUNT(DISTINCT " + keyExpr + ") AS " + TOTAL + " ";
 	}
 
+	// Counts the same rows the public "Registered" list shows (approved, with a registration number),
+	// so the Key TVET Indicators total always equals the list total.
 	private Long professionals(int serviceId) {
-		return count("SELECT COUNT(DISTINCT COALESCE(NULLIF(citizen_id, ''), NULLIF(reference_no, ''), CONCAT('id-', id))) "
-				+ "FROM tbl_assessor_accreditor_auditor_registration WHERE status_id = 57 AND service_id = " + serviceId);
+		return count("SELECT COUNT(*) FROM tbl_assessor_accreditor_auditor_registration "
+				+ "WHERE status_id = 57 AND registration_no IS NOT NULL AND service_id = " + serviceId);
 	}
 
 	/** Certificates issued for the given announcement services, with one sub-row per certification level. */
@@ -497,13 +499,14 @@ public class PublicPageRepository {
 				+ "ORDER BY t.name";
 		return jdbcTemplate.queryForList(sql);
 	}
-	// Public "Courses Accredited" report: approved accredited courses (status 57)
+	// Public "Courses Accredited" report: approved accredited courses (status 57), read from tbl_accredited_course_dtls;
+	// a course with no linked programme is still listed (titled by its application no.)
 	// with the registered institute offering each one. Grouped by programme in the frontend.
 	public List<Map<String, Object>> getAccreditedCoursesWithInstitutes() {
 		String sql = "SELECT "
 				+ "  ac.id AS accredited_course_id, "
-				+ "  ncs.id AS programme_id, "
-				+ "  ncs.programme_title, "
+				+ "  COALESCE(ncs.id, CONCAT('ac-', ac.id)) AS programme_id, "
+				+ "  COALESCE(ncs.programme_title, CONCAT('Accredited Course ', ac.application_no)) AS programme_title, "
 				+ "  ncs.certification_id AS certification_level_id, "
 				+ "  lvl.name AS certification_level, "
 				+ "  ac.validity_date, "
@@ -520,8 +523,7 @@ public class PublicPageRepository {
 				+ "  JOIN tbl_institute_registration_dtls ir ON ir.institute_id = ac.institute_id "
 				+ "  LEFT JOIN tbl_dzongkhag_master dz ON dz.id = ir.dzongkhag_id "
 				+ "WHERE ac.status_id = 57 "
-				+ "  AND ncs.id IS NOT NULL "
-				+ "ORDER BY ncs.programme_title, ir.proposed_institute_name";
+				+ "ORDER BY programme_title, ir.proposed_institute_name";
 		return jdbcTemplate.queryForList(sql);
 	}
 }
