@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import tools.jackson.databind.node.ObjectNode;
 import com.moesd.tvet.mis.backend.application.dto.CourseEnrollmentAppdto;
+import com.moesd.tvet.mis.backend.application.dto.SelectedTraineedto;
 import com.moesd.tvet.mis.backend.application.service.CourseEnrollmentAppService;
+import com.moesd.tvet.mis.backend.application.service.CourseEnrollmentTraineeAppService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -21,6 +23,14 @@ import lombok.RequiredArgsConstructor;
 public class CourseEnrollmentAppController {
 
 	private final CourseEnrollmentAppService courseEnrollmentAppService;
+	private final CourseEnrollmentTraineeAppService courseEnrollmentTraineeAppService;
+
+	// Reject a pending applicant (status 58) with remarks; SMS and email to the applicant.
+	// Kept here (logged-in roles) rather than under /api/v1/public: it changes data and sends messages.
+	@PostMapping("/reject-trainee")
+	public ResponseEntity<?> rejectTrainee(@RequestBody SelectedTraineedto request) {
+		return courseEnrollmentTraineeAppService.rejectTrainee(request);
+	}
 
 	@PostMapping("/submit")
 	public ResponseEntity<?> submitCourseAnnouncement(@RequestBody CourseEnrollmentAppdto request) {
