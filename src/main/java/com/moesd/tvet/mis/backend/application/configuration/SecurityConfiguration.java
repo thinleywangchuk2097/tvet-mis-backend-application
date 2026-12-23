@@ -50,22 +50,22 @@ public class SecurityConfiguration {
 						.requestMatchers("/api/v1/curriculum/**").hasAnyAuthority("11", "21", "14", "15", "23")
 						.requestMatchers("/api/v1/dashboard/**")
 						.hasAnyAuthority("1", "7", "9", "10", "11", "12", "13", "14", "15", "16", "17",
-								"28", "30", "29", "21", "23", "33")
+								"28", "30", "29", "21", "22", "23", "33")
 						.requestMatchers("/api/v1/monitoring/**").hasAnyAuthority("11","12", "28", "7", "23", "22")
-						.requestMatchers("/api/v1/ncs/**").hasAnyAuthority("1","11", "33", "12")
+						.requestMatchers("/api/v1/ncs/**").hasAnyAuthority("1","11", "33", "12", "22")
 						.requestMatchers("/api/v1/non-accredited-course/**").hasAnyAuthority("11", "7", "23", "22")
 						.requestMatchers("/api/v1/notification/**")
 						.hasAnyAuthority("1", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
-								"28", "30", "29", "21", "23", "33")
+								"28", "30", "29", "21", "22", "23", "33")
 						.requestMatchers("/api/v1/ojt/**").hasAnyAuthority("11", "16", "21", "15")
 						.requestMatchers("/api/v1/campus-placement/**").hasAnyAuthority("11", "16", "21", "15")
 						.requestMatchers("/api/v1/program-monitoring/**").hasAnyAuthority("11", "12", "28", "7", "23", "22")
 						.requestMatchers("/api/v1/quality-standard-check-list/**")
-						.hasAnyAuthority("1", "22")
+						.hasAnyAuthority("1", "9", "11", "12", "22", "28")
 						.requestMatchers("/api/v1/report/**")
 						.hasAnyAuthority("7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "28",
-								"30", "29", "21", "23", "33")
-						.requestMatchers("/api/v1/resource-management/**").hasAnyAuthority("11")
+								"30", "29", "21", "22", "23", "33")
+						.requestMatchers("/api/v1/resource-management/**").hasAnyAuthority("11", "12", "28")
 						.requestMatchers("/api/v1/sector-occupation/**").hasAnyAuthority("1","33","22")
 						.requestMatchers("/api/v1/self-assessment-report/**").hasAnyAuthority("11", "7", "23", "22")
 						.requestMatchers("/api/v1/service-master/**").hasAnyAuthority("1")
@@ -75,14 +75,14 @@ public class SecurityConfiguration {
 						.requestMatchers("/api/v1/tracer/**").hasAnyAuthority("11", "15", "21")
 						.requestMatchers("/api/v1/tutor/**").hasAnyAuthority("28","7","22")
 						.requestMatchers("/api/v1/user-profile/**")
-						.hasAnyAuthority("1", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
-								"28", "30", "29", "21", "23", "33")
+						.hasAnyAuthority("1", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
+								"28", "30", "29", "21", "22", "23", "33")
 						.requestMatchers("/api/v1/private/birms/payment/**")
 						.hasAnyAuthority("7", "9", "22", "23", "11", "12", "28", "33")
 						// Password endpoints — admin only
 						.requestMatchers("/api/v1/user/password/**")
 						.hasAnyAuthority("1", "7", "9", "10", "11", "12", "13", "14", "15", "16", "17", "28",
-								"30", "29", "21", "23", "33")
+								"30", "29", "21", "22", "23", "33")
 						// Everything else requires authentication
 						.anyRequest().authenticated())
 				// Stateless session — no HTTP session, no cookies
