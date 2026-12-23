@@ -115,6 +115,19 @@ public class NotificationService {
 		emailSender.queue(to.email(), subject, body, false, type, referenceNo);
 	}
 
+	// ==================== WRITTEN MESSAGE ====================
+
+	/**
+	 * A message written by a user (e.g. the remarks for a rejection), sent as it is:
+	 * SMS "TVET-MIS: <message>", email "Dear <name>, <message>" with the signature.
+	 */
+	public void sendMessage(Recipient to, String subject, String message, String type, String referenceNo) {
+		String text = blank(message) ? "" : message.trim();
+		smsSender.send(to.mobile(), SMS_PREFIX + text, type, referenceNo);
+		String body = dear(to.name()) + ",\n\n" + text + "\n\n" + SIGNATURE;
+		emailSender.queue(to.email(), subject, body, false, type, referenceNo);
+	}
+
 	// ==================== SMS ONLY ====================
 
 	/** Payment advice link by SMS only: "Dear <taxPayerName>, ... <redirectUrl>". */

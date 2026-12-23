@@ -29,6 +29,9 @@ public interface CourseEnrollmentTraineeAppService {
 	List<ObjectNode> fetchAssignedAssessors(String applicationNo);
 	
 	ResponseEntity<?> removeTraineeFromSelectedProgramme(SelectedTraineedto request);
+
+	/** Rejects one pending applicant (status 58) with remarks and informs them by SMS and email. */
+	ResponseEntity<?> rejectTrainee(SelectedTraineedto request);
 	
 	
 	

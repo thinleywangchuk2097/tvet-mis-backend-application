@@ -35,6 +35,8 @@ import com.moesd.tvet.mis.backend.application.utility.GenerateApplicationNumber;
 import com.moesd.tvet.mis.backend.application.utility.GenerateCertificateNumber;
 import com.moesd.tvet.mis.backend.application.utility.ObjectToJson;
 import jakarta.transaction.Transactional;
+import com.moesd.tvet.mis.backend.application.utility.NotificationService;
+import com.moesd.tvet.mis.backend.application.utility.NotificationService.Recipient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -54,6 +56,10 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 	private final WorkTaskFlowService workTaskFlowService;
 	private final DropdownManagementRepository dropdownManagementRepository;
     private final AssessorTaskAssignmentRepository assessorTaskAssignmentRepository;
+    private final NotificationService notificationService;
+    /** applicant rejected from a programme's pending list */
+    private static final int STATUS_TRAINEE_REJECTED = 58;
+    private static final int MAX_REJECT_REMARK_WORDS = 120;
     private static final String PROGRAMME_NOT_FOUND = "Programme not found";
     private static final String KEY_MESSAGE = "message";
     private static final String KEY_STATUS = "status";
@@ -672,6 +678,63 @@ public class CourseEnrollmentTraineeAppServiceImpl implements CourseEnrollmentTr
 	public List<ObjectNode> fetchAssignedAssessors(String applicationNo) {
 	    return objectTojson._toJson(
 	            courseEnrollmentTraineeAppRepository.fetchAssignedAssessors(applicationNo));
+	}
+
+	@Override
+	@Transactional
+	public ResponseEntity<?> rejectTrainee(SelectedTraineedto request) {
+		String remarks = request.getRemarks() == null ? "" : request.getRemarks().trim();
+		String invalid = rejectValidationError(request.getTraineeId(), remarks);
+		if (invalid != null) {
+			return ResponseEntity.badRequest().body(Map.of(KEY_MESSAGE, invalid));
+		}
+		CourseEnrollmentTraineeApp trainee = courseEnrollmentTraineeAppRepository.findById(request.getTraineeId())
+				.orElse(null);
+		if (trainee == null || !belongsToProgramme(trainee, request.getApplicationNo())) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(KEY_MESSAGE, "Trainee not found"));
+		}
+
+		trainee.setStatusId(STATUS_TRAINEE_REJECTED);
+		trainee.setRemarks(remarks);
+		trainee.setUpdatedBy(request.getUpdatedBy());
+		courseEnrollmentTraineeAppRepository.save(trainee);
+
+		notifyTraineeRejected(trainee, request.getCourseName(), remarks);
+		return ResponseEntity.ok(Map.of(KEY_MESSAGE, "Trainee rejected", KEY_STATUS, HttpStatus.OK.value()));
+	}
+
+	/** Reason the reject request can't be processed, or null. */
+	private static String rejectValidationError(Long traineeId, String remarks) {
+		if (traineeId == null) {
+			return "traineeId is required";
+		}
+		if (remarks.isEmpty()) {
+			return "Remarks are required to reject a trainee";
+		}
+		if (remarks.split("\\s+").length > MAX_REJECT_REMARK_WORDS) {
+			return "Remarks must be " + MAX_REJECT_REMARK_WORDS + " words or fewer";
+		}
+		return null;
+	}
+
+	/** True when no programme is given, or the trainee applied to that programme. */
+	private static boolean belongsToProgramme(CourseEnrollmentTraineeApp trainee, String programmeApplicationNo) {
+		return programmeApplicationNo == null || programmeApplicationNo.isBlank()
+				|| (trainee.getCourse() != null && programmeApplicationNo.equals(trainee.getCourse().getApplicationNo()));
+	}
+
+	/** SMS and email to the applicant: the remarks written by the institute, as they are. */
+	private void notifyTraineeRejected(CourseEnrollmentTraineeApp trainee, String courseName, String remarks) {
+		try {
+			String programme = courseName == null || courseName.isBlank() ? "Programme" : courseName.trim();
+			String subject = "Application for " + programme
+					+ (trainee.getApplicationNo() == null ? "" : " - " + trainee.getApplicationNo());
+			notificationService.sendMessage(
+					new Recipient(trainee.getMobileNo(), trainee.getEmailId(), trainee.getApplicantName()),
+					subject, remarks, "TRAINEE_REJECTED", trainee.getApplicationNo());
+		} catch (Exception e) {
+			log.warn("Trainee {} rejected but the SMS/email failed: {}", trainee.getApplicationNo(), e.getMessage());
+		}
 	}
 
 	@Override
